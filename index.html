@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Casework — ICSR case browser</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #000;
+      --secondary: #1a1a1a;
+      --muted: #656565;
+      --line: #e5e7eb;
+      --surface: #fff;
+      --soft: #f7f7f7;
+      --error: #d92d20;
+      --radius: 8px;
+      font-family: "OnePlus Sans", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--surface);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; }
+    button, input, select { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    .topbar {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: #fff;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 700; }
+    .brand-mark { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #000; font-size: 12px; }
+    .top-meta { color: var(--muted); font-size: 12px; }
+
+    .page { max-width: 1440px; margin: 0 auto; padding: 36px 32px 56px; }
+    .intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+    .eyebrow { margin: 0 0 8px; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+    h1 { font-size: 30px; line-height: 1.18; letter-spacing: -.025em; margin: 0; }
+    .intro-copy { color: #4a4a4a; font-size: 14px; line-height: 1.55; margin: 8px 0 0; max-width: 650px; }
+    .synthetic-badge { border: 1px solid var(--line); padding: 8px 12px; border-radius: 9999px; white-space: nowrap; font-size: 11px; }
+
+    .notice { border-left: 3px solid #000; background: var(--soft); padding: 11px 14px; font-size: 12px; line-height: 1.5; margin-bottom: 20px; }
+    .notice strong { font-weight: 700; }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .metric { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+    .metric-value { font-size: 22px; line-height: 1.2; font-weight: 700; }
+    .metric-label { margin-top: 5px; font-size: 11px; color: var(--muted); }
+
+    .workspace { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .panel { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+    .list-panel { overflow: hidden; }
+    .list-heading { padding: 17px 17px 13px; border-bottom: 1px solid var(--line); }
+    .list-title-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    h2 { font-size: 16px; line-height: 1.4; margin: 0; }
+    .result-count { color: var(--muted); font-size: 11px; }
+    .search-wrap { position: relative; margin-top: 13px; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: #666; pointer-events: none; }
+    .search { height: 40px; width: 100%; padding: 0 34px 0 36px; border: 1px solid #d5d5d5; border-radius: var(--radius); background: #fff; font-size: 13px; }
+    .search::placeholder { color: #777; }
+    .clear-search { display: none; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; padding: 5px; cursor: pointer; color: #555; }
+    .clear-search.visible { display: block; }
+    .filter-row { display: flex; gap: 8px; margin-top: 9px; }
+    .filter-row select { width: 50%; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: #333; font-size: 11px; }
+    .case-list { max-height: 660px; overflow-y: auto; }
+    .case-button { border: 0; border-bottom: 1px solid var(--line); background: #fff; width: 100%; padding: 13px 15px; text-align: left; cursor: pointer; display: block; }
+    .case-button:last-child { border-bottom: 0; }
+    .case-button:hover { background: #f8f8f8; }
+    .case-button[aria-current="true"] { background: #f3f3f3; box-shadow: inset 3px 0 #000; }
+    .case-topline { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .case-id { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+    .case-product { margin-top: 5px; font-size: 13px; font-weight: 700; }
+    .case-reaction { margin-top: 3px; font-size: 12px; color: #4e4e4e; }
+    .case-subline { margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); }
+    .tag { display: inline-flex; align-items: center; min-height: 21px; padding: 3px 8px; border: 1px solid #d8d8d8; border-radius: 9999px; background: #fff; color: #222; font-size: 10px; line-height: 1.15; white-space: nowrap; }
+    .tag.serious { background: #111; border-color: #111; color: #fff; }
+    .tag.unexpected { border-color: var(--error); color: var(--error); }
+
+    .detail-panel { min-height: 500px; }
+    .detail-header { padding: 22px 24px 18px; border-bottom: 1px solid var(--line); }
+    .detail-overline { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: 11px; }
+    .detail-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 11px; }
+    .detail-title { font-size: 25px; line-height: 1.2; margin: 0; }
+    .detail-subtitle { margin: 5px 0 0; font-size: 14px; color: #555; }
+    .detail-tags { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .detail-body { padding: 20px 24px 24px; }
+    .section-heading { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 7px; margin: 0 0 9px; font-size: 13px; }
+    .section-heading span { font-size: 10px; color: var(--muted); font-weight: 400; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23px 28px; }
+    .data-list { margin: 0; }
+    .data-row { display: grid; grid-template-columns: minmax(100px, 39%) 1fr; gap: 10px; border-bottom: 1px solid #f0f0f0; padding: 7px 0; font-size: 12px; line-height: 1.45; }
+    .data-row:last-child { border-bottom: 0; }
+    .data-row dt { color: #555; }
+    .data-row dd { margin: 0; color: #111; overflow-wrap: anywhere; }
+    .unknown { color: #777 !important; }
+    .full-width { grid-column: 1 / -1; }
+    .source-narrative { border: 1px solid var(--line); padding: 12px 14px; border-radius: 4px; font-size: 12px; line-height: 1.55; color: #333; }
+    .coding-note { background: var(--soft); padding: 10px 12px; font-size: 11px; line-height: 1.5; color: #444; }
+    .empty { padding: 30px 16px; color: var(--muted); text-align: center; font-size: 12px; }
+    .footer-note { margin: 18px 0 0; font-size: 10px; color: #666; line-height: 1.5; }
+
+    @media (max-width: 900px) {
+      .page { padding: 26px 20px 40px; }
+      .workspace { grid-template-columns: minmax(250px, 310px) minmax(0, 1fr); gap: 14px; }
+      .detail-header { padding: 18px; }
+      .detail-body { padding: 17px 18px; }
+      .detail-grid { gap: 19px; }
+      .data-row { grid-template-columns: 1fr; gap: 2px; }
+    }
+    @media (max-width: 680px) {
+      .topbar { height: 56px; padding: 0 16px; }
+      .top-meta { font-size: 10px; }
+      .page { padding: 22px 14px 34px; }
+      .intro { align-items: flex-start; flex-direction: column; gap: 12px; }
+      h1 { font-size: 26px; }
+      .synthetic-badge { font-size: 10px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .metric { padding: 11px 12px; }
+      .workspace { grid-template-columns: 1fr; }
+      .case-list { max-height: 310px; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .full-width { grid-column: auto; }
+      .detail-title-row { flex-direction: column; }
+      .detail-tags { justify-content: flex-start; }
+      .detail-title { font-size: 22px; }
+      .data-row { grid-template-columns: minmax(110px, 40%) 1fr; gap: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><span>Casework</span></div>
+    <div class="top-meta">Pharmacovigilance case browser</div>
+  </header>
+  <main class="page">
+    <div class="intro">
+      <div>
+        <p class="eyebrow">Safety case workspace</p>
+        <h1>Individual case reports</h1>
+        <p class="intro-copy">Browse the supplied synthetic training cases. Select a case to review its reported patient, product, reaction and reporter details.</p>
+      </div>
+      <div class="synthetic-badge">Synthetic training data · 12 cases</div>
+    </div>
+
+    <div class="notice" role="note">
+      <strong>Training data only.</strong> These cases are fictional and de-identified. Unknown fields are left unknown; source classifications and proposed terminology are not independently verified. This browser is not a clinical system and does not submit reports to a regulator.
+    </div>
+
+    <section class="metrics" aria-label="Case overview">
+      <div class="metric"><div class="metric-value" id="total-count">12</div><div class="metric-label">Cases in source pack</div></div>
+      <div class="metric"><div class="metric-value" id="serious-count">10</div><div class="metric-label">Source-coded serious</div></div>
+      <div class="metric"><div class="metric-value" id="not-serious-count">2</div><div class="metric-label">Source-coded not serious</div></div>
+      <div class="metric"><div class="metric-value" id="unexpected-count">1</div><div class="metric-label">Source-coded unexpected</div></div>
+    </section>
+
+    <section class="workspace" aria-label="Case browser">
+      <aside class="panel list-panel" aria-label="Case list">
+        <div class="list-heading">
+          <div class="list-title-line"><h2>Case records</h2><span class="result-count" id="result-count" aria-live="polite"></span></div>
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+            <label for="case-search" hidden>Search cases</label>
+            <input id="case-search" class="search" type="search" placeholder="Search ID, product, reaction…" autocomplete="off">
+            <button type="button" class="clear-search" id="clear-search" aria-label="Clear search">×</button>
+          </div>
+          <div class="filter-row">
+            <label for="seriousness-filter" hidden>Filter by seriousness</label>
+            <select id="seriousness-filter">
+              <option value="">All seriousness</option>
+              <option value="serious">Source-coded serious</option>
+              <option value="not-serious">Not serious</option>
+            </select>
+            <label for="product-filter" hidden>Filter by product</label>
+            <select id="product-filter"><option value="">All products</option></select>
+          </div>
+        </div>
+        <div class="case-list" id="case-list" role="listbox" aria-label="Adverse event cases"></div>
+      </aside>
+      <article class="panel detail-panel" id="case-detail" aria-live="polite" aria-label="Selected case details"></article>
+    </section>
+    <p class="footer-note">Source: supplied synthetic ICSR training pack. Case identifiers are pack identifiers, not independently verified patient identifiers. Proposed MedDRA mappings, where shown, require verification against the official browser and applicable version.</p>
+  </main>
+
+  <script>
+    "use strict";
+    const cases = [
+      {id:"SYN-PV-001", age:"30", sex:"Male", product:"Amoxicillin", dose:"20 mg once daily", route:"Oral", indication:"Anxiety", reaction:"Rash", onset:"17", expectedness:"Known", seriousness:"Medically important", dechallenge:"Negative", rechallenge:"Positive", concomitant:"None reported", reporter:"Consumer", outcome:"Not recovered at follow-up", narrative:"A 30-year-old patient received Amoxicillin orally for a documented indication. Rash was reported 17 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was not recovered at follow-up. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-002", age:"36", sex:"Unknown", product:"Atorvastatin", dose:"5 mg once daily", route:"Oral", indication:"Anxiety", reaction:"Myalgia", onset:"1", expectedness:"Known", seriousness:"Not serious", dechallenge:"Unknown", rechallenge:"Negative", concomitant:"None reported", reporter:"Pharmacist", outcome:"Recovered", narrative:"A 36-year-old patient received Atorvastatin orally for a documented indication. Myalgia was reported 1 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovered. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-003", age:"34", sex:"Female", product:"Metformin", dose:"5 mg once daily", route:"Oral", indication:"Anxiety", reaction:"Nausea", onset:"13", expectedness:"Known", seriousness:"Hospitalisation", dechallenge:"Negative", rechallenge:"Negative", concomitant:"Vitamin D", reporter:"Consumer", outcome:"Recovered", narrative:"A 34-year-old patient received Metformin orally for a documented indication. Nausea was reported 13 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovered. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-004", age:"61", sex:"Male", product:"Amlodipine", dose:"500 mg twice daily", route:"Oral", indication:"Anxiety", reaction:"Peripheral oedema", onset:"21", expectedness:"Known", seriousness:"Medically important", dechallenge:"Positive", rechallenge:"Negative", concomitant:"None reported", reporter:"Pharmacist", outcome:"Recovered", narrative:"A 61-year-old patient received Amlodipine orally for a documented indication. Peripheral oedema was reported 21 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovered. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-005", age:"33", sex:"Unknown", product:"Ciprofloxacin", dose:"500 mg twice daily", route:"Oral", indication:"Infection", reaction:"Tendon pain", onset:"15", expectedness:"Known", seriousness:"Medically important", dechallenge:"Unknown", rechallenge:"Not done", concomitant:"None reported", reporter:"Pharmacist", outcome:"Not recovered at follow-up", narrative:"A 33-year-old patient received Ciprofloxacin orally for a documented indication. Tendon pain was reported 15 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was not recovered at follow-up. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-006", age:"31", sex:"Unknown", product:"Sertraline", dose:"20 mg once daily", route:"Oral", indication:"Hypertension", reaction:"Dizziness", onset:"3", expectedness:"Known", seriousness:"Medically important", dechallenge:"Positive", rechallenge:"Not done", concomitant:"Paracetamol", reporter:"Physician", outcome:"Recovering", narrative:"A 31-year-old patient received Sertraline orally for a documented indication. Dizziness was reported 3 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovering. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-007", age:"63", sex:"Male", product:"Omeprazole", dose:"500 mg twice daily", route:"Oral", indication:"Hypertension", reaction:"Headache", onset:"16", expectedness:"Known", seriousness:"Medically important", dechallenge:"Negative", rechallenge:"Negative", concomitant:"Paracetamol", reporter:"Consumer", outcome:"Recovered", narrative:"A 63-year-old patient received Omeprazole orally for a documented indication. Headache was reported 16 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovered. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-008", age:"36", sex:"Male", product:"Losartan", dose:"5 mg once daily", route:"Oral", indication:"Infection", reaction:"Fatigue", onset:"2", expectedness:"Unexpected", seriousness:"Not serious", dechallenge:"Negative", rechallenge:"Not done", concomitant:"Paracetamol", reporter:"Pharmacist", outcome:"Recovering", narrative:"A 36-year-old patient received Losartan orally for a documented indication. Fatigue was reported 2 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovering. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-009", age:"78", sex:"Unknown", product:"Amoxicillin", dose:"5 mg once daily", route:"Oral", indication:"Anxiety", reaction:"Rash", onset:"7", expectedness:"Known", seriousness:"Medically important", dechallenge:"Positive", rechallenge:"Not done", concomitant:"Vitamin D", reporter:"Physician", outcome:"Recovering", narrative:"A 78-year-old patient received Amoxicillin orally for a documented indication. Rash was reported 7 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovering. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-010", age:"57", sex:"Female", product:"Atorvastatin", dose:"5 mg once daily", route:"Oral", indication:"Infection", reaction:"Myalgia", onset:"21", expectedness:"Known", seriousness:"Hospitalisation", dechallenge:"Unknown", rechallenge:"Negative", concomitant:"Paracetamol", reporter:"Pharmacist", outcome:"Recovered", narrative:"A 57-year-old patient received Atorvastatin orally for a documented indication. Myalgia was reported 21 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovered. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-011", age:"23", sex:"Unknown", product:"Metformin", dose:"5 mg once daily", route:"Oral", indication:"Hypertension", reaction:"Nausea", onset:"19", expectedness:"Known", seriousness:"Medically important", dechallenge:"Unknown", rechallenge:"Positive", concomitant:"None reported", reporter:"Consumer", outcome:"Recovering", narrative:"A 23-year-old patient received Metformin orally for a documented indication. Nausea was reported 19 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was recovering. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."},
+      {id:"SYN-PV-012", age:"24", sex:"Female", product:"Amlodipine", dose:"5 mg once daily", route:"Oral", indication:"Hypertension", reaction:"Peripheral oedema", onset:"4", expectedness:"Known", seriousness:"Medically important", dechallenge:"Unknown", rechallenge:"Positive", concomitant:"None reported", reporter:"Pharmacist", outcome:"Not recovered at follow-up", narrative:"A 24-year-old patient received Amlodipine orally for a documented indication. Peripheral oedema was reported 4 day(s) after treatment began. The reporter stated that treatment was stopped and the patient was not recovered at follow-up. Medical history and concomitant medicines are listed in the companion fields; facts not present must be recorded as unknown."}
+    ];
+
+    const coding = {
+      "Rash": ["Rash", "Skin and subcutaneous tissue disorders"],
+      "Myalgia": ["Myalgia", "Musculoskeletal and connective tissue disorders"],
+      "Nausea": ["Nausea", "Gastrointestinal disorders"],
+      "Peripheral oedema": ["Peripheral oedema", "General disorders and administration site conditions"],
+      "Tendon pain": ["Tendon pain", "Musculoskeletal and connective tissue disorders"],
+      "Dizziness": ["Dizziness", "Nervous system disorders"],
+      "Headache": ["Headache", "Nervous system disorders"],
+      "Fatigue": ["Fatigue", "General disorders and administration site conditions"]
+    };
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+    const unknownValue = (value) => value === "Unknown" || value === "Not reported";
+    const list = document.getElementById("case-list");
+    const detail = document.getElementById("case-detail");
+    const search = document.getElementById("case-search");
+    const seriousnessFilter = document.getElementById("seriousness-filter");
+    const productFilter = document.getElementById("product-filter");
+    const clearSearch = document.getElementById("clear-search");
+    let selectedId = cases[0].id;
+
+    function field(label, value) {
+      const safe = escapeHtml(value);
+      return `<div class="data-row"><dt>${escapeHtml(label)}</dt><dd${unknownValue(value) ? ' class="unknown"' : ""}>${safe}</dd></div>`;
+    }
+
+    function renderDetail(item) {
+      if (!item) {
+        detail.innerHTML = '<div class="empty">No case matches these filters. Change your search or filters to see cases.</div>';
+        return;
+      }
+      const serious = item.seriousness !== "Not serious";
+      const meddra = coding[item.reaction];
+      detail.innerHTML = `
+        <header class="detail-header">
+          <div class="detail-overline"><span>CASE SUMMARY · ${escapeHtml(item.id)}</span><span>Report type: not stated</span></div>
+          <div class="detail-title-row">
+            <div><h2 class="detail-title">${escapeHtml(item.product)}</h2><p class="detail-subtitle">${escapeHtml(item.reaction)} · reported ${escapeHtml(item.onset)} day(s) after treatment began</p></div>
+            <div class="detail-tags"><span class="tag ${serious ? "serious" : ""}">${escapeHtml(item.seriousness)}</span><span class="tag ${item.expectedness === "Unexpected" ? "unexpected" : ""}">${escapeHtml(item.expectedness)} per synthetic reference</span></div>
+          </div>
+        </header>
+        <div class="detail-body">
+          <div class="detail-grid">
+            <section><h3 class="section-heading"><span>01</span>Patient information</h3><dl class="data-list">
+              ${field("Case / display ID", item.id + " (pack case label)")}
+              ${field("Age", item.age + " years")}
+              ${field("Sex / gender", item.sex)}
+              ${field("Medical history", "Not reported")}
+              ${field("Patient outcome", "Not separately reported")}
+            </dl></section>
+            <section><h3 class="section-heading"><span>02</span>Suspected product</h3><dl class="data-list">
+              ${field("Product / active ingredient", item.product + " (generic name as supplied; not independently confirmed)")}
+              ${field("Brand / formulation", "Not reported")}
+              ${field("Dose", item.dose)}
+              ${field("Route / frequency", item.route + " / " + item.dose.split(" ").slice(-2).join(" "))}
+              ${field("Indication", item.indication)}
+              ${field("Therapy dates", "Calendar dates not reported")}
+              ${field("Action taken", "Treatment stopped")}
+            </dl></section>
+            <section><h3 class="section-heading"><span>03</span>Adverse reaction</h3><dl class="data-list">
+              ${field("Reported term", item.reaction)}
+              ${field("Onset", item.onset + " day(s) after treatment began")}
+              ${field("End date / duration", "Not reported")}
+              ${field("Event outcome", item.outcome)}
+              ${field("Severity", "Not documented")}
+              ${field("Treatment / labs", "Not reported")}
+            </dl></section>
+            <section><h3 class="section-heading"><span>04</span>Assessment &amp; source details</h3><dl class="data-list">
+              ${field("Seriousness", item.seriousness + " (source-coded)")}
+              ${field("Dechallenge", item.dechallenge + " (source-coded; detail absent)")}
+              ${field("Rechallenge", item.rechallenge + " (source-coded; detail absent)")}
+              ${field("Expectedness", item.expectedness + " per Synthetic Core Data Sheet v1.0")}
+              ${field("Reporter", item.reporter + (item.reporter === "Consumer" ? " (consumer)" : " (healthcare professional)"))}
+              ${field("Country / report date", "Not reported")}
+              ${field("Concomitant medicines", item.concomitant)}
+            </dl></section>
+            <section class="full-width"><h3 class="section-heading"><span>05</span>Source narrative</h3><div class="source-narrative">${escapeHtml(item.narrative)}</div></section>
+            <section class="full-width"><h3 class="section-heading"><span>06</span>Proposed MedDRA mapping</h3><dl class="data-list">
+              ${field("Verbatim / proposed LLT", item.reaction)}
+              ${field("Proposed PT", item.reaction)}
+              ${field("Proposed SOC", meddra[1])}
+            </dl><div class="coding-note"><strong>Requires verification:</strong> MedDRA access and version were not provided. Proposed terms are unverified and no MedDRA codes are assigned. Verify the current hierarchy using the official MedDRA browser before regulatory use. Causality is not assessable from the supplied information; chronology alone does not establish a causal relationship.</div></section>
+          </div>
+        </div>`;
+    }
+
+    function renderList() {
+      const query = search.value.trim().toLocaleLowerCase();
+      const seriousness = seriousnessFilter.value;
+      const product = productFilter.value;
+      const visible = cases.filter((item) => {
+        const searchable = [item.id, item.product, item.reaction, item.reporter, item.indication].join(" ").toLocaleLowerCase();
+        const matchesSearch = !query || searchable.includes(query);
+        const matchesSeriousness = !seriousness || (seriousness === "serious" ? item.seriousness !== "Not serious" : item.seriousness === "Not serious");
+        return matchesSearch && matchesSeriousness && (!product || item.product === product);
+      });
+
+      document.getElementById("result-count").textContent = `${visible.length} ${visible.length === 1 ? "case" : "cases"}`;
+      clearSearch.classList.toggle("visible", search.value.length > 0);
+      if (!visible.length) {
+        list.innerHTML = '<div class="empty">No cases found.</div>';
+        renderDetail(null);
+        return;
+      }
+      if (!visible.some((item) => item.id === selectedId)) selectedId = visible[0].id;
+      list.innerHTML = visible.map((item) => {
+        const active = item.id === selectedId;
+        const serious = item.seriousness !== "Not serious";
+        return `<button type="button" class="case-button" role="option" aria-selected="${active}" aria-current="${active}" data-case-id="${escapeHtml(item.id)}">
+          <span class="case-topline"><span class="case-id">${escapeHtml(item.id)}</span><span class="tag ${serious ? "serious" : ""}">${escapeHtml(item.seriousness)}</span></span>
+          <span class="case-product">${escapeHtml(item.product)}</span>
+          <span class="case-reaction">${escapeHtml(item.reaction)} · ${escapeHtml(item.onset)} day(s)</span>
+          <span class="case-subline"><span>${escapeHtml(item.reporter)}</span><span>${escapeHtml(item.outcome)}</span></span>
+        </button>`;
+      }).join("");
+      renderDetail(visible.find((item) => item.id === selectedId));
+    }
+
+    [...new Set(cases.map((item) => item.product))].sort().forEach((product) => {
+      const option = document.createElement("option");
+      option.value = product;
+      option.textContent = product;
+      productFilter.append(option);
+    });
+
+    list.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-case-id]");
+      if (!button) return;
+      selectedId = button.dataset.caseId;
+      renderList();
+    });
+    search.addEventListener("input", renderList);
+    seriousnessFilter.addEventListener("change", renderList);
+    productFilter.addEventListener("change", renderList);
+    clearSearch.addEventListener("click", () => { search.value = ""; search.focus(); renderList(); });
+    renderList();
+  </script>
+</body>
+</html>
